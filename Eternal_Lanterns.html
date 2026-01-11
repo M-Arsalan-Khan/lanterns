@@ -1,0 +1,297 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>The Luminescent Drift - Eternal Flame</title>
+    <style>
+        body { margin: 0; background: #000205; overflow: hidden; font-family: 'Georgia', serif; cursor: none; }
+        canvas { display: block; }
+        #audioStatus {
+            position: fixed; top: 20px; right: 20px; color: rgba(255,255,255,0.3);
+            font-size: 10px; letter-spacing: 2px; pointer-events: none;
+            text-transform: uppercase;
+        }
+    </style>
+</head>
+<body>
+<div id="audioStatus">Begin the Dream (Click)</div>
+<canvas id="lanternCanvas"></canvas>
+
+<script>
+const canvas = document.getElementById('lanternCanvas');
+const ctx = canvas.getContext('2d');
+const audioStatus = document.getElementById('audioStatus');
+
+let width, height, mouseX = -100, mouseY = -100;
+let lanterns = [], sparks = [], stars = [], magicParticles = [], embers = [];
+let audioCtx = null;
+
+const memories = [
+    "The future depends on what you do today.", "Action is the foundational key to all success.",
+    "Do what you can, with what you have, where you are.", "Change before you have to.",
+    "What we fear doing most is usually what we most need to do.", "You must be the change you wish to see in the world.",
+    "Success is a habit.", "Motivation gets you going, discipline keeps you growing.",
+    "Excellence is a habit.", "Don’t watch the clock; keep going.", "Dream big and dare to fail.",
+    "Your time is limited.", "The biggest risk is not taking any risk.", 
+    "It always seems impossible until it’s done.", "Fall seven times, stand up eight.",
+    "I have not failed.", "Strength comes from an indomitable will.", "Whether you think you can or you think you can’t, you’re right.",
+    "You become what you believe.", "The man who moves a mountain begins with small stones.",
+    "Identify the essential. Eliminate the rest.", "Your life gets better by change.",
+    "You don’t have to be great to start, but you have to start to be great.", "Make each day your masterpiece.",
+    "Discipline equals freedom.", "Small steps every day.", "Hard choices, easy life.",
+    "What you do today can improve all your tomorrows.", "The best way to predict the future is to create it."
+];
+
+function playSparkleSound(freq = 1500, vol = 0.05) {
+    if (!audioCtx) return;
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(freq + Math.random() * 300, audioCtx.currentTime);
+    gain.gain.setValueAtTime(vol, audioCtx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + 0.3);
+    osc.connect(gain);
+    gain.connect(audioCtx.destination);
+    osc.start();
+    osc.stop(audioCtx.currentTime + 0.3);
+}
+
+function initAudio() {
+    if (!audioCtx) {
+        audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        audioStatus.style.opacity = "0";
+    }
+}
+
+function resize() {
+    width = canvas.width = window.innerWidth;
+    height = canvas.height = window.innerHeight;
+    initStars();
+}
+
+function initStars() {
+    stars = [];
+    for(let i = 0; i < 200; i++) {
+        stars.push({
+            x: Math.random() * width, y: Math.random() * height,
+            size: Math.random() * 2, opacity: Math.random(),
+            t: Math.random() * 100, speed: 0.01 + Math.random() * 0.03
+        });
+    }
+}
+
+window.addEventListener('resize', resize);
+window.addEventListener('mousemove', (e) => {
+    mouseX = e.clientX; mouseY = e.clientY;
+    for(let i=0; i<2; i++) {
+        magicParticles.push({
+            x: mouseX, y: mouseY,
+            vx: (Math.random() - 0.5) * 1.5, vy: (Math.random() - 0.5) * 1.5,
+            life: 1.0, size: 1 + Math.random() * 2, hue: 40 + Math.random() * 20
+        });
+    }
+});
+
+window.addEventListener('mousedown', (e) => {
+    initAudio();
+    for (let l of lanterns) {
+        const dx = e.clientX - l.x, dy = e.clientY - (l.y - l.h/2);
+        if (Math.abs(dx) < l.w * 2 && Math.abs(dy) < l.h * 2 && !l.isExploding && !l.isOpen) {
+            l.explode(); 
+            playSparkleSound(600, 0.08);
+            break;
+        }
+    }
+});
+
+class Lantern {
+    constructor(yOffset) {
+        this.x = Math.random() * width;
+        this.y = height + yOffset;
+        this.w = 35 + Math.random() * 10;
+        this.h = this.w * 1.5;
+        this.speed = 0.4 + Math.random() * 0.3;
+        this.sway = Math.random() * 100;
+        this.isOpen = false; this.isExploding = false;
+        this.text = memories[Math.floor(Math.random() * memories.length)];
+        this.hue = 25 + Math.random() * 15;
+        this.textOpacity = 0;
+    }
+
+    explode() {
+        this.isExploding = true;
+        for(let i=0; i<45; i++) {
+            sparks.push({
+                x: this.x, y: this.y - this.h/2,
+                vx: (Math.random() - 0.5) * 10, vy: (Math.random() - 0.5) * 10,
+                life: 1.0, hue: this.hue
+            });
+        }
+        setTimeout(() => { this.isExploding = false; this.isOpen = true; }, 200);
+    }
+
+    update() {
+        this.y -= this.speed;
+        this.sway += 0.008;
+        this.x += Math.sin(this.sway) * 0.5;
+        
+        // --- IDEA #2: CONTINUOUS EMBERS ---
+        if (!this.isExploding && Math.random() > 0.8) {
+            embers.push({
+                x: this.x + (Math.random() - 0.5) * this.w,
+                y: this.y,
+                vx: (Math.random() - 0.5) * 1,
+                vy: Math.random() * 2 + 1, // Drift downwards initially
+                life: 1.0,
+                hue: this.hue
+            });
+        }
+
+        if (this.isOpen && this.textOpacity < 1) this.textOpacity += 0.01;
+    }
+
+    draw() {
+        if (this.isExploding) return;
+        ctx.save();
+        ctx.translate(this.x, this.y);
+        
+        ctx.globalCompositeOperation = "lighter";
+        const flicker = Math.sin(Date.now() * 0.005) * 8;
+        const grad = ctx.createRadialGradient(0, -15, 0, 0, -15, 60 + flicker);
+        grad.addColorStop(0, "rgba(255,255,255,1)"); // Blinding White Core
+        grad.addColorStop(0.2, `hsla(${this.hue}, 100%, 70%, 0.9)`);
+        grad.addColorStop(0.6, `hsla(${this.hue}, 100%, 40%, 0.3)`);
+        grad.addColorStop(1, "transparent");
+        ctx.fillStyle = grad;
+        ctx.beginPath(); ctx.arc(0, -15, 75, 0, Math.PI * 2); ctx.fill();
+
+        ctx.globalCompositeOperation = "source-over";
+        const bodyGrad = ctx.createLinearGradient(-this.w, 0, this.w, 0);
+        bodyGrad.addColorStop(0, `hsla(${this.hue}, 80%, 15%, 0.95)`);
+        bodyGrad.addColorStop(0.5, `hsla(${this.hue}, 95%, 65%, 0.7)`);
+        bodyGrad.addColorStop(1, `hsla(${this.hue}, 80%, 15%, 0.95)`);
+        ctx.fillStyle = bodyGrad;
+        ctx.beginPath();
+        ctx.moveTo(-this.w, 0); ctx.lineTo(-this.w*1.1, -this.h);
+        ctx.lineTo(this.w*1.1, -this.h); ctx.lineTo(this.w, 0);
+        ctx.closePath(); ctx.fill();
+
+        if (this.isOpen) {
+            ctx.save();
+            ctx.globalCompositeOperation = "lighter";
+            ctx.globalAlpha = this.textOpacity;
+            ctx.shadowBlur = 12; ctx.shadowColor = "white";
+            ctx.fillStyle = "rgba(255,255,255,0.95)";
+            ctx.font = "italic bold 21px Georgia";
+            this.wrapText(this.text, this.w + 40, -this.h/2, 240, 26);
+            ctx.restore();
+        }
+        ctx.restore();
+    }
+
+    wrapText(text, x, y, maxWidth, lineHeight) {
+        let words = text.split(' '), line = '';
+        for(let n = 0; n < words.length; n++) {
+            let testLine = line + words[n] + ' ';
+            if (ctx.measureText(testLine).width > maxWidth && n > 0) {
+                ctx.fillText(line, x, y); line = words[n] + ' '; y += lineHeight;
+            } else line = testLine;
+        }
+        ctx.fillText(line, x, y);
+    }
+}
+
+resize();
+for (let i = 0; i < 40; i++) lanterns.push(new Lantern(i * 180));
+
+function animate() {
+    ctx.globalCompositeOperation = "source-over";
+    ctx.fillStyle = "rgba(0, 3, 10, 0.4)";
+    ctx.fillRect(0, 0, width, height);
+    
+    // STARS WITH HEAT DISTORTION
+    ctx.save();
+    ctx.globalCompositeOperation = "lighter";
+    stars.forEach(s => {
+        s.t += s.speed;
+        let starX = s.x;
+        let starY = s.y;
+        let starOpacity = s.opacity * (0.4 + Math.abs(Math.sin(s.t)) * 0.6);
+
+        lanterns.forEach(l => {
+            const dx = starX - l.x;
+            const dy = starY - l.y;
+            const dist = Math.sqrt(dx*dx + dy*dy);
+            if (dist < 120) {
+                const force = (120 - dist) / 120;
+                starX += Math.sin(Date.now() * 0.01) * (force * 5);
+                starOpacity += force * 0.5;
+            }
+        });
+
+        ctx.fillStyle = `rgba(255, 255, 255, ${starOpacity})`;
+        ctx.beginPath(); ctx.arc(starX, starY, s.size, 0, Math.PI * 2); ctx.fill();
+    });
+    ctx.restore();
+
+    // CONTINUOUS LANTERN EMBERS
+    ctx.save();
+    ctx.globalCompositeOperation = "lighter";
+    for(let i = embers.length-1; i>=0; i--) {
+        let e = embers[i];
+        e.x += e.vx; e.y += e.vy; e.life -= 0.01;
+        ctx.fillStyle = `hsla(${e.hue}, 100%, 70%, ${e.life})`;
+        ctx.beginPath(); ctx.arc(e.x, e.y, 1.5, 0, Math.PI * 2); ctx.fill();
+        if(e.life <= 0) embers.splice(i, 1);
+    }
+    ctx.restore();
+
+    // MAGIC CURSOR PARTICLES
+    ctx.save();
+    ctx.globalCompositeOperation = "lighter";
+    for(let i = magicParticles.length-1; i>=0; i--) {
+        let p = magicParticles[i];
+        p.x += p.vx; p.y += p.vy; p.life -= 0.015;
+        ctx.fillStyle = `hsla(${p.hue}, 100%, 75%, ${p.life})`;
+        ctx.beginPath(); ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2); ctx.fill();
+        if(p.life <= 0) magicParticles.splice(i, 1);
+    }
+    ctx.restore();
+
+    // CLICK SPARKS
+    ctx.save();
+    ctx.globalCompositeOperation = "lighter";
+    for(let i = sparks.length-1; i>=0; i--) {
+        let s = sparks[i];
+        s.x += s.vx; s.y += s.vy; s.vy += 0.08; s.life -= 0.015;
+        ctx.fillStyle = `hsla(${s.hue}, 100%, 80%, ${s.life})`;
+        ctx.beginPath(); ctx.arc(s.x, s.y, 2.5, 0, Math.PI * 2); ctx.fill();
+        if(s.life <= 0) sparks.splice(i, 1);
+    }
+    ctx.restore();
+
+    for (let i = lanterns.length - 1; i >= 0; i--) {
+        lanterns[i].update(); lanterns[i].draw();
+        if (lanterns[i].y < -500) lanterns.splice(i, 1);
+    }
+
+    if (lanterns.length === 0 && sparks.length === 0) {
+        ctx.save();
+        ctx.globalCompositeOperation = "lighter";
+        ctx.fillStyle = "white"; ctx.textAlign = "center";
+        ctx.font = "italic 32px Georgia";
+        ctx.fillText("EVERY END IS A NEW BEGINNING.", width/2, height/2);
+        ctx.restore();
+    }
+
+    ctx.save();
+    ctx.globalCompositeOperation = "lighter";
+    ctx.fillStyle = "white"; ctx.beginPath(); ctx.arc(mouseX, mouseY, 4, 0, Math.PI*2); ctx.fill();
+    ctx.restore();
+
+    requestAnimationFrame(animate);
+}
+animate();
+</script>
+</body>
+</html>
